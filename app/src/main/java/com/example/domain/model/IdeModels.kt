@@ -32,7 +32,6 @@ enum class ActivityDestination(val label: String) {
     SEARCH("Search"),
     GIT("Source Control"),
     OUTLINE("Symbols & Diagnostics"),
-    SKILLS("Skills"),
     PLUGINS("Plug-ins"),
     RUNTIME("Toolchain & Build"),
     EXTENSIONS("Extensions"),

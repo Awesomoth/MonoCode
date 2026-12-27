@@ -10,8 +10,6 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "workspaces")
@@ -90,37 +88,6 @@ data class PluginEntity(
     val sortOrder: Int,
 )
 
-@Entity(tableName = "minis_items")
-data class MinisItemEntity(
-    @PrimaryKey val id: String,
-    val slug: String,
-    val itemType: String,
-    val title: String,
-    val summary: String,
-    val category: String,
-    val compat: String,
-    val localAssetPath: String,
-    val scriptsJson: String,
-    val referencesJson: String,
-    val requiredEnvVarsJson: String,
-    val sourceRepo: String,
-    val sourceCommit: String,
-    val isAdapted: Boolean,
-    val isBookmarked: Boolean = false,
-    val isInstalled: Boolean = false,
-    val updatedAt: Long,
-)
-
-@Entity(tableName = "quick_notes")
-data class QuickNoteEntity(
-    @PrimaryKey val id: String,
-    val title: String,
-    val bodyMarkdown: String,
-    val linkedSkillSlug: String? = null,
-    val isPinned: Boolean = false,
-    val updatedAt: Long,
-)
-
 @Dao
 interface PluginDao {
     @Query("SELECT * FROM plugins ORDER BY sortOrder ASC")
@@ -131,42 +98,6 @@ interface PluginDao {
 
     @Query("UPDATE plugins SET isEnabled = :enabled WHERE id = :id")
     suspend fun setEnabled(id: String, enabled: Boolean)
-}
-
-@Dao
-interface MinisDao {
-    @Query("SELECT * FROM minis_items ORDER BY isBookmarked DESC, title COLLATE NOCASE ASC")
-    fun observeItems(): Flow<List<MinisItemEntity>>
-
-    @Query("SELECT id FROM minis_items")
-    suspend fun getAllIds(): List<String>
-
-    @Query("SELECT * FROM minis_items WHERE id = :id LIMIT 1")
-    suspend fun getById(id: String): MinisItemEntity?
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertIfAbsent(items: List<MinisItemEntity>)
-
-    @Query("UPDATE minis_items SET isBookmarked = :bookmarked WHERE id = :id")
-    suspend fun setBookmarked(id: String, bookmarked: Boolean)
-
-    @Query("UPDATE minis_items SET isInstalled = :installed WHERE id = :id")
-    suspend fun setInstalled(id: String, installed: Boolean)
-}
-
-@Dao
-interface QuickNoteDao {
-    @Query("SELECT * FROM quick_notes ORDER BY isPinned DESC, updatedAt DESC")
-    fun observeNotes(): Flow<List<QuickNoteEntity>>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertNote(note: QuickNoteEntity)
-
-    @Query("DELETE FROM quick_notes WHERE id = :id")
-    suspend fun deleteNote(id: String)
-
-    @Query("UPDATE quick_notes SET isPinned = :pinned, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun setPinned(id: String, pinned: Boolean, updatedAt: Long)
 }
 
 @Dao
@@ -246,10 +177,8 @@ interface IdeSettingsDao {
         GitCredentialEntity::class,
         IdeSettingsEntity::class,
         PluginEntity::class,
-        MinisItemEntity::class,
-        QuickNoteEntity::class,
     ],
-    version = 3,
+    version = 2,
     exportSchema = false,
 )
 abstract class MonoDatabase : RoomDatabase() {
@@ -258,52 +187,8 @@ abstract class MonoDatabase : RoomDatabase() {
     abstract fun gitCredentialDao(): GitCredentialDao
     abstract fun ideSettingsDao(): IdeSettingsDao
     abstract fun pluginDao(): PluginDao
-    abstract fun minisDao(): MinisDao
-    abstract fun quickNoteDao(): QuickNoteDao
 
     companion object {
-        val MIGRATION_2_3 = object : Migration(2, 3) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL(
-                    """
-                    CREATE TABLE IF NOT EXISTS `minis_items` (
-                        `id` TEXT NOT NULL,
-                        `slug` TEXT NOT NULL,
-                        `itemType` TEXT NOT NULL,
-                        `title` TEXT NOT NULL,
-                        `summary` TEXT NOT NULL,
-                        `category` TEXT NOT NULL,
-                        `compat` TEXT NOT NULL,
-                        `localAssetPath` TEXT NOT NULL,
-                        `scriptsJson` TEXT NOT NULL,
-                        `referencesJson` TEXT NOT NULL,
-                        `requiredEnvVarsJson` TEXT NOT NULL,
-                        `sourceRepo` TEXT NOT NULL,
-                        `sourceCommit` TEXT NOT NULL,
-                        `isAdapted` INTEGER NOT NULL,
-                        `isBookmarked` INTEGER NOT NULL,
-                        `isInstalled` INTEGER NOT NULL,
-                        `updatedAt` INTEGER NOT NULL,
-                        PRIMARY KEY(`id`)
-                    )
-                    """.trimIndent(),
-                )
-                db.execSQL(
-                    """
-                    CREATE TABLE IF NOT EXISTS `quick_notes` (
-                        `id` TEXT NOT NULL,
-                        `title` TEXT NOT NULL,
-                        `bodyMarkdown` TEXT NOT NULL,
-                        `linkedSkillSlug` TEXT,
-                        `isPinned` INTEGER NOT NULL,
-                        `updatedAt` INTEGER NOT NULL,
-                        PRIMARY KEY(`id`)
-                    )
-                    """.trimIndent(),
-                )
-            }
-        }
-
         @Volatile
         private var instance: MonoDatabase? = null
 
@@ -313,9 +198,7 @@ abstract class MonoDatabase : RoomDatabase() {
                     context.applicationContext,
                     MonoDatabase::class.java,
                     "monocodes_ide.db",
-                )
-                    .addMigrations(MIGRATION_2_3)
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                ).fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { instance = it }
             }
