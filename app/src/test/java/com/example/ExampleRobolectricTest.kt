@@ -22,10 +22,10 @@ import org.robolectric.annotation.Config
 class ExampleRobolectricTest {
 
     @Test
-    fun `app name is MonoCodes`() {
+    fun `app name is MonoCodes Minis`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val appName = context.getString(R.string.app_name)
-        assertEquals("MonoCodes", appName)
+        assertEquals("MonoCodes Minis", appName)
     }
 
     @Test
