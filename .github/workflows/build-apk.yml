@@ -89,6 +89,12 @@ jobs:
             exit 1
           fi
 
+      - name: Verify curated OpenMinis assets
+        run: python3 scripts/curate_minis.py --verify
+
+      - name: Run unit & Robolectric tests
+        run: gradle :app:testDebugUnitTest --stacktrace --no-daemon
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace --no-daemon
 

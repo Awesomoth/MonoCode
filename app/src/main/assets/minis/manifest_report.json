@@ -1,0 +1,222 @@
+{
+  "includedSkills": 35,
+  "includedCases": 34,
+  "adaptedCount": 22,
+  "excludedCount": 38,
+  "adapted": [
+    "skill:android-dev",
+    "skill:android-ui-automation",
+    "skill:free-tts",
+    "skill:reverse-dcf",
+    "skill:web-search",
+    "case:creative/edge-tts-local-voice.md",
+    "case:finance/receipt-expense-logging.md",
+    "case:finance/stock-technical-analysis.md",
+    "case:health/photo-log-caffeine.md",
+    "case:health/photo-log-meals.md",
+    "case:productivity/auto-create-calendar-from-share.md",
+    "case:productivity/batch-set-alarms.md",
+    "case:productivity/group-messages-to-reminders.md",
+    "case:productivity/location-weather-forecast.md",
+    "case:productivity/obsidian-notes-mount.md",
+    "case:productivity/scheduled-article-notification.md",
+    "case:productivity/smart-daily-briefing.md",
+    "case:productivity/todo-from-notes-dida.md",
+    "case:productivity/x-timeline-voice-alarm.md",
+    "case:research/city-commercial-market-research.md",
+    "case:research/macbook-neo-purchase-decision.md",
+    "case:smarthome/bluetooth-nearby-scan.md"
+  ],
+  "excluded": [
+    {
+      "type": "SKILL",
+      "slug": "apple-reminders",
+      "reason": "iOS/macOS-only (Apple Reminders)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "appstoreprice-hub",
+      "reason": "iOS-only (Apple App Store pricing)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "asc-cli",
+      "reason": "iOS/macOS-only (App Store Connect CLI)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "bilibili-hub",
+      "reason": "Region-locked service (China: Bilibili)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "clash-controller",
+      "reason": "Region-specific proxy tool (Clash/mihomo)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "codex-on-ish",
+      "reason": "iOS-only (iSH Alpine sandbox on iOS)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "coredevice-toolkit",
+      "reason": "iOS-only (Apple CoreDevice tunnel)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "doubao-tts",
+      "reason": "Region-locked service (China: Volcengine Doubao TTS)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "douyin-downloader",
+      "reason": "Region-locked service (China: Douyin)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "fucai3d-latest",
+      "reason": "Region-locked service (China Welfare Lottery 3D)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "health-sleep-analysis",
+      "reason": "iOS-only (Apple HealthKit export required)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "ios-dev",
+      "reason": "iOS-only (builds iOS/Swift apps)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "korea-stock",
+      "reason": "Region-locked market (South Korea KOSPI/KOSDAQ)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "maimai-hub",
+      "reason": "Region-locked service (China: Maimai)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "openstreetmap-marker",
+      "reason": "China-specific map coordinates (Amap/Gaode GCJ-02)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "quark-hub",
+      "reason": "Region-locked service (China: Quark Cloud Drive)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "shortcut-share-file",
+      "reason": "iOS-only (iCloud + Apple Shortcuts)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "shortcuts-builder",
+      "reason": "iOS-only (Apple Shortcuts XML builder)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "stock-fund-flow",
+      "reason": "Region-locked market (China A-share East Money)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "stock-price",
+      "reason": "Region-locked market (China A-shares & HK stocks)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "todoocard",
+      "reason": "China-specific e-ink hardware (TodooCard/NEWSTONE)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "us-stock",
+      "reason": "Region-locked market (US-only equities, excluded by ZA filter)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "weibo-hub",
+      "reason": "Region-locked service (China: Weibo)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "xianyu-hub",
+      "reason": "Region-locked service (China: Xianyu/Goofish)"
+    },
+    {
+      "type": "SKILL",
+      "slug": "xiaohongshu-hub",
+      "reason": "Region-locked service (China: Xiaohongshu/RED)"
+    },
+    {
+      "type": "CASE",
+      "slug": "creative/mapkit-vacation-photo-map.md",
+      "reason": "iOS-only (Apple MapKit + Apple Photos)"
+    },
+    {
+      "type": "CASE",
+      "slug": "developer/scriptable-widget-builder.md",
+      "reason": "iOS-only (iOS Scriptable app)"
+    },
+    {
+      "type": "CASE",
+      "slug": "health/apple-watch-heart-health.md",
+      "reason": "iOS-only (Apple Watch + HealthKit)"
+    },
+    {
+      "type": "CASE",
+      "slug": "health/photos-healthkit-vacation-detective.md",
+      "reason": "iOS-only (Apple Photos + HealthKit)"
+    },
+    {
+      "type": "CASE",
+      "slug": "productivity/clash-config-edit.md",
+      "reason": "Region-specific proxy tool (Clash YAML)"
+    },
+    {
+      "type": "CASE",
+      "slug": "productivity/daily-briefing-wechat-push.md",
+      "reason": "Region-locked service (WeChat)"
+    },
+    {
+      "type": "CASE",
+      "slug": "productivity/shortcuts-scheduled-task.md",
+      "reason": "iOS-only (Apple Shortcuts automation)"
+    },
+    {
+      "type": "CASE",
+      "slug": "productivity/taobao-store-management.md",
+      "reason": "Region-locked service (Taobao)"
+    },
+    {
+      "type": "CASE",
+      "slug": "productivity/webpage-to-apple-notes.md",
+      "reason": "iOS-only (Apple Notes)"
+    },
+    {
+      "type": "CASE",
+      "slug": "productivity/wechat-push-via-openilink.md",
+      "reason": "Region-locked service (WeChat/OpenILink)"
+    },
+    {
+      "type": "CASE",
+      "slug": "productivity/weread-skill-reading-companion.md",
+      "reason": "Region-locked service (WeRead)"
+    },
+    {
+      "type": "CASE",
+      "slug": "research/hk-news-html-digest.md",
+      "reason": "Region-locked news (Hong Kong local)"
+    },
+    {
+      "type": "CASE",
+      "slug": "research/nlp-article-pos-tagging.md",
+      "reason": "iOS-only (Apple NaturalLanguage framework)"
+    }
+  ]
+}
