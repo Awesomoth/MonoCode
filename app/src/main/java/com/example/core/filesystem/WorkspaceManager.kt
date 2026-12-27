@@ -186,6 +186,58 @@ class WorkspaceManager(private val context: Context) {
         }
     }
 
+    suspend fun readWorkspaceRootFile(
+        workspace: WorkspaceEntity,
+        fileName: String,
+    ): Result<String?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanName = fileName.trim()
+            require(cleanName.isNotEmpty() && !cleanName.contains('/') && !cleanName.contains('\\')) {
+                "Invalid file name: $fileName"
+            }
+            if (workspace.isSafTree) {
+                val treeUri = Uri.parse(workspace.pathOrUri)
+                val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
+                    ?: error("SAF folder permission expired or directory moved")
+                val doc = rootDoc.findFile(cleanName) ?: return@runCatching null
+                if (!doc.isFile) error("$cleanName is not a file")
+                readFileText(doc.uri.toString(), isSaf = true).getOrThrow()
+            } else {
+                val file = File(workspace.pathOrUri, cleanName)
+                if (!file.exists()) return@runCatching null
+                if (!file.isFile) error("$cleanName is not a file")
+                readFileText(file.absolutePath, isSaf = false).getOrThrow()
+            }
+        }
+    }
+
+    suspend fun writeWorkspaceRootFile(
+        workspace: WorkspaceEntity,
+        fileName: String,
+        content: String,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanName = fileName.trim()
+            require(cleanName.isNotEmpty() && !cleanName.contains('/') && !cleanName.contains('\\')) {
+                "Invalid file name: $fileName"
+            }
+            if (workspace.isSafTree) {
+                val treeUri = Uri.parse(workspace.pathOrUri)
+                val rootDoc = DocumentFile.fromTreeUri(context, treeUri)
+                    ?: error("SAF folder permission expired or directory moved")
+                val doc = rootDoc.findFile(cleanName)
+                    ?: rootDoc.createFile(guessMimeType(cleanName), cleanName)
+                    ?: error("Failed to create $cleanName in SAF workspace root")
+                writeFileText(doc.uri.toString(), isSaf = true, content = content).getOrThrow()
+            } else {
+                val root = File(workspace.pathOrUri)
+                if (!root.exists()) error("Workspace directory not found: ${workspace.pathOrUri}")
+                val target = File(root, cleanName)
+                writeFileText(target.absolutePath, isSaf = false, content = content).getOrThrow()
+            }
+        }
+    }
+
     suspend fun createFile(
         workspace: WorkspaceEntity,
         parentDirPathOrUri: String?,
