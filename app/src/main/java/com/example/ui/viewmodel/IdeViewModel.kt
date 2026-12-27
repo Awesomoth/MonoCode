@@ -10,6 +10,8 @@ import com.example.core.git.GitEngine
 import com.example.core.language.CodeIntelligenceEngine
 import com.example.core.language.LanguageRegistry
 import com.example.core.language.SyntaxHighlighter
+import com.example.core.minis.MinisRepository
+import com.example.core.minis.ScriptRunnerHelper
 import com.example.core.plugins.PluginEngine
 import com.example.core.terminal.TerminalManager
 import com.example.data.local.ExtensionEntity
@@ -32,10 +34,14 @@ import com.example.domain.model.FoldRegion
 import com.example.domain.model.GitDiffLine
 import com.example.domain.model.GitRepoState
 import com.example.domain.model.LanguageId
+import com.example.domain.model.MinisItem
+import com.example.domain.model.OllamaBridgeStatus
 import com.example.domain.model.PluginId
 import com.example.domain.model.PluginUiModel
 import com.example.domain.model.ProjectTemplateId
+import com.example.domain.model.QuickNote
 import com.example.domain.model.RuntimeToolInfo
+import com.example.domain.model.ScriptRunRequest
 import com.example.domain.model.SearchHit
 import com.example.domain.model.SymbolDef
 import com.example.domain.model.TodoHit
@@ -69,10 +75,29 @@ class IdeViewModel(application: Application) : AndroidViewModel(application) {
     private val gitEngine = GitEngine(credentialDao)
     private val extensionManager = ExtensionManager(application, db.extensionDao())
     private val pluginEngine = PluginEngine(db.pluginDao())
+    private val minisRepository = MinisRepository(application, db.minisDao(), db.quickNoteDao())
     val terminalManager = TerminalManager(
         defaultWorkingDir = File(application.filesDir, "workspaces"),
         scope = viewModelScope,
     )
+
+    val minisItems: StateFlow<List<MinisItem>> = minisRepository.itemsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val quickNotes: StateFlow<List<QuickNote>> = minisRepository.notesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _selectedMinisItem = MutableStateFlow<MinisItem?>(null)
+    val selectedMinisItem: StateFlow<MinisItem?> = _selectedMinisItem.asStateFlow()
+
+    private val _selectedMinisMarkdown = MutableStateFlow("")
+    val selectedMinisMarkdown: StateFlow<String> = _selectedMinisMarkdown.asStateFlow()
+
+    private val _pendingScriptRun = MutableStateFlow<ScriptRunRequest?>(null)
+    val pendingScriptRun: StateFlow<ScriptRunRequest?> = _pendingScriptRun.asStateFlow()
+
+    private val _ollamaStatus = MutableStateFlow(OllamaBridgeStatus())
+    val ollamaStatus: StateFlow<OllamaBridgeStatus> = _ollamaStatus.asStateFlow()
 
     val workspaces: StateFlow<List<WorkspaceEntity>> = workspaceDao.observeWorkspaces()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -234,6 +259,7 @@ class IdeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             extensionManager.seedBundledExtensionsIfNeeded()
             pluginEngine.seedBundledPlugins()
+            minisRepository.seedCatalogIfNeeded()
             refreshRuntimes()
             // Restore most recently opened workspace if one exists
             val existing = workspaceDao.observeWorkspaces()
@@ -1078,6 +1104,207 @@ class IdeViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             )
+        }
+    }
+
+    fun selectMinisItem(item: MinisItem?) {
+        _selectedMinisItem.value = item
+        if (item == null) {
+            _selectedMinisMarkdown.value = ""
+            return
+        }
+        _selectedMinisMarkdown.value = ""
+        viewModelScope.launch {
+            minisRepository.readAssetMarkdown(item.localAssetPath)
+                .onSuccess { _selectedMinisMarkdown.value = it }
+                .onFailure { _selectedMinisMarkdown.value = "Could not load content: ${it.message}" }
+        }
+    }
+
+    fun toggleMinisBookmark(item: MinisItem) {
+        viewModelScope.launch {
+            val next = !item.isBookmarked
+            minisRepository.setBookmarked(item.id, next)
+            if (_selectedMinisItem.value?.id == item.id) {
+                _selectedMinisItem.value = item.copy(isBookmarked = next)
+            }
+            _statusBanner.value = if (next) "Saved '${item.title}'" else "Removed '${item.title}' from saved"
+        }
+    }
+
+    fun installMinisItemToWorkspace(item: MinisItem) {
+        val ws = _activeWorkspace.value
+        if (ws == null) {
+            _statusBanner.value = "Open or create a project first, then tap Save to Project."
+            return
+        }
+        viewModelScope.launch {
+            minisRepository.installToWorkspace(item, ws)
+                .onSuccess { relPath ->
+                    if (_selectedMinisItem.value?.id == item.id) {
+                        _selectedMinisItem.value = item.copy(isInstalled = true)
+                    }
+                    refreshFileTree()
+                    _statusBanner.value = "Saved to project: $relPath"
+                }
+                .onFailure { err ->
+                    _statusBanner.value = "Save failed: ${err.message}"
+                }
+        }
+    }
+
+    fun openMinisItemInEditor(item: MinisItem, markdown: String) {
+        val ws = _activeWorkspace.value
+        if (ws == null) {
+            _statusBanner.value = "Open a project first to edit a copy in the editor."
+            return
+        }
+        viewModelScope.launch {
+            minisRepository.installToWorkspace(item, ws)
+                .onSuccess { relPath ->
+                    _selectedMinisItem.value = null
+                    refreshFileTree()
+                    val fileName = relPath.substringAfterLast('/')
+                    val localPath = if (ws.isSafTree) null else File(ws.pathOrUri, relPath)
+                    if (localPath != null && localPath.exists()) {
+                        openFile(
+                            FileNode(
+                                id = localPath.absolutePath,
+                                name = fileName,
+                                pathOrUri = localPath.absolutePath,
+                                relativePath = relPath,
+                                isDirectory = false,
+                                isSaf = false,
+                                sizeBytes = localPath.length(),
+                                lastModified = localPath.lastModified(),
+                            ),
+                        )
+                    } else {
+                        _statusBanner.value = "Saved to project: $relPath"
+                    }
+                }
+                .onFailure { err ->
+                    _statusBanner.value = "Could not open in editor: ${err.message}"
+                }
+        }
+    }
+
+    fun buildMinisPrompt(item: MinisItem, markdown: String): String {
+        return minisRepository.buildQuickPrompt(item, markdown)
+    }
+
+    fun notifyPromptCopied(title: String) {
+        _statusBanner.value = "Copied prompt for '$title'"
+    }
+
+    fun prepareScriptRun(item: MinisItem, scriptAssetPath: String) {
+        viewModelScope.launch {
+            minisRepository.materializeScriptForRun(item, scriptAssetPath)
+                .onSuccess { scriptFile ->
+                    val workDir = _activeWorkspace.value?.takeIf { !it.isSafTree }?.pathOrUri
+                        ?: scriptFile.parentFile?.absolutePath
+                        ?: File(getApplication<Application>().filesDir, "workspaces").absolutePath
+                    _pendingScriptRun.value = ScriptRunnerHelper.buildRunRequest(
+                        item = item,
+                        scriptAssetPath = scriptAssetPath,
+                        materializedScriptFile = scriptFile,
+                        workingDir = workDir,
+                    )
+                }
+                .onFailure { err ->
+                    _statusBanner.value = "Script prepare failed: ${err.message}"
+                }
+        }
+    }
+
+    fun confirmScriptRun(request: ScriptRunRequest) {
+        _pendingScriptRun.value = null
+        _selectedMinisItem.value = null
+        _activeBottomTab.value = BottomPanelTab.TERMINAL
+        _isBottomPanelOpen.value = true
+        val sessionId = terminalManager.activeSessionId.value
+            ?: terminalManager.sessions.value.lastOrNull()?.id
+            ?: terminalManager.createSession(request.workingDir)
+        terminalManager.sendCommand(sessionId, request.shellCommand)
+        _statusBanner.value = "Started ${request.scriptName} in Terminal"
+    }
+
+    fun dismissScriptRun() {
+        _pendingScriptRun.value = null
+    }
+
+    fun saveSkillEnvKey(envVarName: String, plainValue: String) {
+        minisRepository.saveEncryptedEnvKey(envVarName, plainValue)
+            .onSuccess { _statusBanner.value = "Encrypted & saved $envVarName" }
+            .onFailure { _statusBanner.value = "Could not save key: ${it.message}" }
+    }
+
+    fun hasSkillEnvKey(envVarName: String): Boolean = minisRepository.hasEnvKey(envVarName)
+
+    fun removeSkillEnvKey(envVarName: String) {
+        minisRepository.removeEnvKey(envVarName)
+        _statusBanner.value = "Removed $envVarName"
+    }
+
+    fun saveQuickNote(
+        id: String?,
+        title: String,
+        body: String,
+        linkedSlug: String?,
+        isPinned: Boolean,
+    ) {
+        viewModelScope.launch {
+            val saved = minisRepository.createOrUpdateNote(
+                id = id,
+                title = title,
+                bodyMarkdown = body,
+                linkedSkillSlug = linkedSlug,
+                isPinned = isPinned,
+            )
+            _statusBanner.value = "Saved note '${saved.title}'"
+        }
+    }
+
+    fun toggleNotePinned(note: QuickNote) {
+        viewModelScope.launch { minisRepository.toggleNotePinned(note) }
+    }
+
+    fun deleteQuickNote(noteId: String) {
+        viewModelScope.launch {
+            minisRepository.deleteNote(noteId)
+            _statusBanner.value = "Deleted note"
+        }
+    }
+
+    fun saveNoteToWorkspace(note: QuickNote) {
+        val ws = _activeWorkspace.value
+        if (ws == null) {
+            _statusBanner.value = "Open a project first to save this note as a file."
+            return
+        }
+        viewModelScope.launch {
+            val safeName = note.title.lowercase()
+                .replace(Regex("[^a-z0-9]+"), "-")
+                .trim('-')
+                .ifBlank { "note" } + ".md"
+            val md = "# ${note.title}\n\n${note.bodyMarkdown}"
+            workspaceManager.createFile(ws, null, safeName, isDirectory = false, initialContent = md)
+                .onSuccess {
+                    refreshFileTree()
+                    _statusBanner.value = "Saved note as $safeName"
+                }
+                .onFailure { _statusBanner.value = "Could not save note file: ${it.message}" }
+        }
+    }
+
+    fun checkOllamaStatus(endpointUrl: String = _ollamaStatus.value.endpointUrl) {
+        _ollamaStatus.value = _ollamaStatus.value.copy(
+            endpointUrl = endpointUrl,
+            isChecking = true,
+            detail = "Checking $endpointUrl…",
+        )
+        viewModelScope.launch {
+            _ollamaStatus.value = minisRepository.checkLocalOllama(endpointUrl)
         }
     }
 

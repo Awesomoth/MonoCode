@@ -1,9 +1,10 @@
 <resources>
-    <string name="app_name">MonoCodes</string>
+    <string name="app_name">MonoCodes Minis</string>
     <string name="cd_explorer">Project Explorer</string>
     <string name="cd_search">Project Search</string>
     <string name="cd_git">Source Control</string>
     <string name="cd_diagnostics">Diagnostics and Symbols</string>
+    <string name="cd_skills">Skills and Notes Hub</string>
     <string name="cd_runtime">Runtime Inspector</string>
     <string name="cd_extensions">Extension Marketplace</string>
     <string name="cd_settings">Settings and Open Source Licenses</string>

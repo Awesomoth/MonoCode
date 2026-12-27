@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.AccountTree
@@ -117,7 +118,9 @@ import com.example.ui.components.PluginsSidebar
 import com.example.ui.components.ProjectSearchSidebar
 import com.example.ui.components.QuickOpenFileDialog
 import com.example.ui.components.RuntimeInspectorSidebar
+import com.example.ui.components.ScriptRunConfirmDialog
 import com.example.ui.components.SettingsAndLicensesSidebar
+import com.example.ui.components.SkillsAndNotesSidebar
 import com.example.ui.components.TextPromptDialog
 import com.example.ui.components.WorkbenchBottomPanel
 import com.example.ui.theme.BundledPalettes
@@ -169,6 +172,12 @@ private fun MonoIdeWorkbench(viewModel: IdeViewModel) {
     val pendingExtension by viewModel.pendingExtension.collectAsStateWithLifecycle()
     val plugins by viewModel.plugins.collectAsStateWithLifecycle()
     val enabledPluginIds = remember(plugins) { plugins.filter { it.isEnabled }.map { it.id }.toSet() }
+    val minisItems by viewModel.minisItems.collectAsStateWithLifecycle()
+    val quickNotes by viewModel.quickNotes.collectAsStateWithLifecycle()
+    val selectedMinisItem by viewModel.selectedMinisItem.collectAsStateWithLifecycle()
+    val selectedMinisMarkdown by viewModel.selectedMinisMarkdown.collectAsStateWithLifecycle()
+    val pendingScriptRun by viewModel.pendingScriptRun.collectAsStateWithLifecycle()
+    val ollamaStatus by viewModel.ollamaStatus.collectAsStateWithLifecycle()
     val todoHits by viewModel.todoHits.collectAsStateWithLifecycle()
     val isScanningTodos by viewModel.isScanningTodos.collectAsStateWithLifecycle()
     val colorHits by viewModel.colorHits.collectAsStateWithLifecycle()
@@ -243,6 +252,15 @@ private fun MonoIdeWorkbench(viewModel: IdeViewModel) {
             CommandPaletteEntry("Toggle Integrated Terminal", "Ctrl+`", "Terminal") { viewModel.toggleBottomPanel(BottomPanelTab.TERMINAL) },
             CommandPaletteEntry("Run File Check / Shell", "", "Build") { viewModel.runActiveCheckOrShell() },
             CommandPaletteEntry("Git: Refresh Status", "", "Git") { viewModel.refreshGitStatus() },
+            CommandPaletteEntry("Open Skills & Notes Hub", "", "Skills") {
+                viewModel.selectDestination(ActivityDestination.SKILLS)
+                viewModel.setSidebarOpen(true)
+            },
+            CommandPaletteEntry("Check Local Ollama Status", "", "Skills") {
+                viewModel.checkOllamaStatus()
+                viewModel.selectDestination(ActivityDestination.SETTINGS)
+                viewModel.setSidebarOpen(true)
+            },
             CommandPaletteEntry("Open Coding Plug-ins (10)", "", "Plug-ins") {
                 viewModel.selectDestination(ActivityDestination.PLUGINS)
                 viewModel.setSidebarOpen(true)
@@ -376,6 +394,27 @@ private fun MonoIdeWorkbench(viewModel: IdeViewModel) {
                     diagnostics = diagnostics,
                     onJumpToLine = viewModel::jumpToLine,
                 )
+                ActivityDestination.SKILLS -> SkillsAndNotesSidebar(
+                    items = minisItems,
+                    notes = quickNotes,
+                    hasActiveWorkspace = activeWorkspace != null,
+                    selectedItem = selectedMinisItem,
+                    selectedMarkdown = selectedMinisMarkdown,
+                    hasEnvKey = viewModel::hasSkillEnvKey,
+                    onSelectItem = viewModel::selectMinisItem,
+                    onToggleBookmark = viewModel::toggleMinisBookmark,
+                    onInstallToWorkspace = viewModel::installMinisItemToWorkspace,
+                    onOpenInEditor = viewModel::openMinisItemInEditor,
+                    onBuildPrompt = viewModel::buildMinisPrompt,
+                    onPromptCopied = viewModel::notifyPromptCopied,
+                    onPrepareScriptRun = viewModel::prepareScriptRun,
+                    onSaveEnvKey = viewModel::saveSkillEnvKey,
+                    onRemoveEnvKey = viewModel::removeSkillEnvKey,
+                    onSaveNote = viewModel::saveQuickNote,
+                    onToggleNotePinned = viewModel::toggleNotePinned,
+                    onDeleteNote = viewModel::deleteQuickNote,
+                    onSaveNoteToWorkspace = viewModel::saveNoteToWorkspace,
+                )
                 ActivityDestination.PLUGINS -> PluginsSidebar(
                     plugins = plugins,
                     hasActiveTab = activeTab != null,
@@ -412,6 +451,8 @@ private fun MonoIdeWorkbench(viewModel: IdeViewModel) {
                 ActivityDestination.SETTINGS -> SettingsAndLicensesSidebar(
                     preferences = preferences,
                     onUpdatePreferences = viewModel::updatePreferences,
+                    ollamaStatus = ollamaStatus,
+                    onCheckOllama = viewModel::checkOllamaStatus,
                 )
             }
         }
@@ -877,6 +918,11 @@ private fun MonoIdeWorkbench(viewModel: IdeViewModel) {
         onConfirm = viewModel::confirmInstallPendingExtension,
         onDismiss = viewModel::cancelPendingExtension,
     )
+    ScriptRunConfirmDialog(
+        request = pendingScriptRun,
+        onConfirm = viewModel::confirmScriptRun,
+        onDismiss = viewModel::dismissScriptRun,
+    )
 }
 
 @Composable
@@ -1048,6 +1094,7 @@ private fun VerticalActivityRail(
         ActivityDestination.SEARCH to Icons.Outlined.Search,
         ActivityDestination.GIT to Icons.Outlined.AccountTree,
         ActivityDestination.OUTLINE to Icons.Outlined.Code,
+        ActivityDestination.SKILLS to Icons.AutoMirrored.Outlined.MenuBook,
         ActivityDestination.PLUGINS to Icons.Outlined.Bolt,
         ActivityDestination.RUNTIME to Icons.Outlined.Build,
         ActivityDestination.EXTENSIONS to Icons.Outlined.Extension,
@@ -1125,7 +1172,7 @@ private fun PhoneBottomNavStrip(
     val palette = LocalMonoPalette.current
     val items = listOf(
         Triple(ActivityDestination.EXPLORER, Icons.Outlined.Folder, "Files"),
-        Triple(ActivityDestination.SEARCH, Icons.Outlined.Search, "Search"),
+        Triple(ActivityDestination.SKILLS, Icons.AutoMirrored.Outlined.MenuBook, "Skills"),
         Triple(ActivityDestination.GIT, Icons.Outlined.AccountTree, "Git"),
         Triple(ActivityDestination.PLUGINS, Icons.Outlined.Bolt, "Plugins"),
         Triple(ActivityDestination.EXTENSIONS, Icons.Outlined.Extension, "Exts"),

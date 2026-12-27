@@ -349,12 +349,15 @@ fun ExtensionPermissionDialog(
 fun SettingsAndLicensesSidebar(
     preferences: EditorPreferences,
     onUpdatePreferences: ((EditorPreferences) -> EditorPreferences) -> Unit,
+    ollamaStatus: com.example.domain.model.OllamaBridgeStatus = com.example.domain.model.OllamaBridgeStatus(),
+    onCheckOllama: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalMonoPalette.current
     var showLicensesDialog by remember { mutableStateOf(false) }
     var nameInput by remember(preferences.gitAuthorName) { mutableStateOf(preferences.gitAuthorName) }
     var emailInput by remember(preferences.gitAuthorEmail) { mutableStateOf(preferences.gitAuthorEmail) }
+    var ollamaEndpoint by remember(ollamaStatus.endpointUrl) { mutableStateOf(ollamaStatus.endpointUrl) }
 
     LazyColumn(
         modifier = modifier
@@ -425,6 +428,41 @@ fun SettingsAndLicensesSidebar(
             Spacer(Modifier.height(6.dp))
             MonoActionChip("Save Git Identity") {
                 onUpdatePreferences { it.copy(gitAuthorName = nameInput, gitAuthorEmail = emailInput) }
+            }
+        }
+        item {
+            HorizontalDivider(color = palette.borderSubtle)
+            Spacer(Modifier.height(6.dp))
+            Text("LOCAL OLLAMA (GOAL 2 BRIDGE)", style = MaterialTheme.typography.labelSmall, color = palette.textMuted)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Checks if Ollama is running in Termux on this phone (read-only localhost check).",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary,
+            )
+            Spacer(Modifier.height(6.dp))
+            MonoCompactField(ollamaEndpoint, { ollamaEndpoint = it }, "http://127.0.0.1:11434")
+            Spacer(Modifier.height(6.dp))
+            MonoActionChip(if (ollamaStatus.isChecking) "Checking…" else "Check Ollama") {
+                if (!ollamaStatus.isChecking) onCheckOllama(ollamaEndpoint)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                ollamaStatus.detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = when (ollamaStatus.isReachable) {
+                    true -> palette.accentPrimary
+                    false -> palette.diagnosticWarning
+                    null -> palette.textMuted
+                },
+            )
+            if (ollamaStatus.models.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "Models: ${ollamaStatus.models.joinToString(", ")}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textPrimary,
+                )
             }
         }
         item {
