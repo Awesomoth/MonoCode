@@ -182,6 +182,8 @@ private fun MonoIdeWorkbench(viewModel: IdeViewModel) {
     val isScanningTodos by viewModel.isScanningTodos.collectAsStateWithLifecycle()
     val colorHits by viewModel.colorHits.collectAsStateWithLifecycle()
     val isMarkdownPreviewOpen by viewModel.isMarkdownPreviewOpen.collectAsStateWithLifecycle()
+    val milestoneHandoffDraft by viewModel.milestoneHandoffDraft.collectAsStateWithLifecycle()
+    val isHandoffDialogOpen by viewModel.isHandoffDialogOpen.collectAsStateWithLifecycle()
     val flatWorkspaceFiles by viewModel.flatWorkspaceFiles.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
@@ -239,6 +241,11 @@ private fun MonoIdeWorkbench(viewModel: IdeViewModel) {
                 activeTabId?.let { viewModel.saveTab(it) }
             },
             CommandPaletteEntry("Save All Files", "", "File") { viewModel.saveAllTabs() },
+            CommandPaletteEntry("Milestone Handoff (Save STATE.md)", "", "Workspace") {
+                viewModel.selectDestination(ActivityDestination.SKILLS)
+                viewModel.setSidebarOpen(true)
+                viewModel.openMilestoneHandoff()
+            },
             CommandPaletteEntry("Format Active Document", "", "Editor") { viewModel.formatActiveFile() },
             CommandPaletteEntry("Toggle Line Comment", "Ctrl+/", "Plug-ins") { viewModel.toggleCommentOnActiveTab() },
             CommandPaletteEntry("Duplicate Current Line", "Ctrl+D", "Plug-ins") { viewModel.duplicateLineOnActiveTab() },
@@ -414,6 +421,11 @@ private fun MonoIdeWorkbench(viewModel: IdeViewModel) {
                     onToggleNotePinned = viewModel::toggleNotePinned,
                     onDeleteNote = viewModel::deleteQuickNote,
                     onSaveNoteToWorkspace = viewModel::saveNoteToWorkspace,
+                    handoffDraft = milestoneHandoffDraft,
+                    isHandoffDialogOpen = isHandoffDialogOpen,
+                    onOpenHandoff = viewModel::openMilestoneHandoff,
+                    onSaveAndCopyHandoff = viewModel::saveAndCopyMilestoneHandoff,
+                    onDismissHandoff = viewModel::closeMilestoneHandoff,
                 )
                 ActivityDestination.PLUGINS -> PluginsSidebar(
                     plugins = plugins,

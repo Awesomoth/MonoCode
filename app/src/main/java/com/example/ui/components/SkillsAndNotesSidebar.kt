@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.core.minis.MilestoneHandoffDraft
 import com.example.domain.model.MinisCompat
 import com.example.domain.model.MinisItem
 import com.example.domain.model.MinisItemType
@@ -102,6 +104,11 @@ fun SkillsAndNotesSidebar(
     onToggleNotePinned: (QuickNote) -> Unit,
     onDeleteNote: (String) -> Unit,
     onSaveNoteToWorkspace: (QuickNote) -> Unit,
+    handoffDraft: MilestoneHandoffDraft? = null,
+    isHandoffDialogOpen: Boolean = false,
+    onOpenHandoff: () -> Unit = {},
+    onSaveAndCopyHandoff: (MilestoneHandoffDraft) -> Unit = {},
+    onDismissHandoff: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalMonoPalette.current
@@ -166,6 +173,24 @@ fun SkillsAndNotesSidebar(
                     .weight(1f)
                     .semantics { heading() },
             )
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onOpenHandoff)
+                    .padding(horizontal = 8.dp)
+                    .testTag("milestone_handoff_button"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.Save,
+                    contentDescription = "Milestone Handoff",
+                    tint = palette.accentPrimary,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text("Handoff", style = MaterialTheme.typography.labelSmall, color = palette.accentPrimary)
+            }
             Row(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -342,6 +367,15 @@ fun SkillsAndNotesSidebar(
                 isCreatingNote = false
                 editingNote = null
             },
+        )
+    }
+
+    // Milestone Handoff Dialog
+    if (isHandoffDialogOpen) {
+        MilestoneHandoffDialog(
+            initialDraft = handoffDraft ?: MilestoneHandoffDraft(),
+            onDismiss = onDismissHandoff,
+            onSaveAndCopy = onSaveAndCopyHandoff,
         )
     }
 
@@ -783,6 +817,162 @@ private fun SkillEnvKeyDialog(
                 }
             }
         },
+    )
+}
+
+@Composable
+private fun MilestoneHandoffDialog(
+    initialDraft: MilestoneHandoffDraft,
+    onDismiss: () -> Unit,
+    onSaveAndCopy: (MilestoneHandoffDraft) -> Unit,
+) {
+    val palette = LocalMonoPalette.current
+    var goal by remember(initialDraft) { mutableStateOf(initialDraft.goal) }
+    var branch by remember(initialDraft) { mutableStateOf(initialDraft.branchOrCommit) }
+    var done by remember(initialDraft) { mutableStateOf(initialDraft.done.joinToString("\n")) }
+    var decisions by remember(initialDraft) { mutableStateOf(initialDraft.keyDecisions.joinToString("\n")) }
+    var blockers by remember(initialDraft) { mutableStateOf(initialDraft.openBlockers) }
+    var nextStep by remember(initialDraft) { mutableStateOf(initialDraft.nextStep) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize(0.94f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.voidBackground)
+                .border(1.dp, palette.borderStrong, RoundedCornerShape(12.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Milestone Handoff",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary,
+                    )
+                    Text(
+                        "Saves STATE.md to the workspace root and copies a prompt for the next agent.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textMuted,
+                    )
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.minimumInteractiveComponentSize()) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Cancel handoff", tint = palette.textSecondary)
+                }
+            }
+            HorizontalDivider(color = palette.borderSubtle)
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                HandoffField(
+                    label = "Goal",
+                    value = goal,
+                    onValueChange = { goal = it },
+                    placeholder = "What this project/milestone is trying to finish",
+                    modifier = Modifier.testTag("handoff_goal_input"),
+                )
+                HandoffField(
+                    label = "Branch / Commit",
+                    value = branch,
+                    onValueChange = { branch = it },
+                    placeholder = "e.g. main @ abc123 or None",
+                )
+                HandoffField(
+                    label = "Done (one item per line)",
+                    value = done,
+                    onValueChange = { done = it },
+                    placeholder = "Completed work",
+                    singleLine = false,
+                )
+                HandoffField(
+                    label = "Key Decisions (one item per line)",
+                    value = decisions,
+                    onValueChange = { decisions = it },
+                    placeholder = "Decisions worth preserving",
+                    singleLine = false,
+                )
+                HandoffField(
+                    label = "Open Blockers",
+                    value = blockers,
+                    onValueChange = { blockers = it },
+                    placeholder = "None",
+                    singleLine = false,
+                )
+                HandoffField(
+                    label = "Next Step",
+                    value = nextStep,
+                    onValueChange = { nextStep = it },
+                    placeholder = "First action for the next session",
+                    singleLine = false,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel", color = palette.textSecondary)
+                }
+                Spacer(Modifier.width(8.dp))
+                TextButton(
+                    onClick = {
+                        onSaveAndCopy(
+                            MilestoneHandoffDraft(
+                                goal = goal.trim(),
+                                branchOrCommit = branch.trim(),
+                                done = done.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                                keyDecisions = decisions.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                                openBlockers = blockers.trim(),
+                                nextStep = nextStep.trim(),
+                            )
+                        )
+                    },
+                    modifier = Modifier.testTag("handoff_save_copy_button"),
+                ) {
+                    Icon(Icons.Outlined.Save, contentDescription = null, tint = palette.accentPrimary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Save STATE.md & Copy Prompt", color = palette.accentPrimary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HandoffField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    singleLine: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalMonoPalette.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        placeholder = { Text(placeholder, color = palette.textMuted) },
+        singleLine = singleLine,
+        minLines = if (singleLine) 1 else 2,
+        maxLines = if (singleLine) 1 else 5,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = palette.textPrimary,
+            unfocusedTextColor = palette.textPrimary,
+            focusedBorderColor = palette.accentPrimary,
+            unfocusedBorderColor = palette.borderSubtle,
+        ),
+        modifier = modifier.fillMaxWidth(),
     )
 }
 

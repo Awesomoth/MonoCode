@@ -1,6 +1,9 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +13,8 @@ import com.example.core.git.GitEngine
 import com.example.core.language.CodeIntelligenceEngine
 import com.example.core.language.LanguageRegistry
 import com.example.core.language.SyntaxHighlighter
+import com.example.core.minis.MilestoneHandoffDraft
+import com.example.core.minis.MilestoneHandoffHelper
 import com.example.core.minis.MinisRepository
 import com.example.core.minis.ScriptRunnerHelper
 import com.example.core.plugins.PluginEngine
@@ -235,6 +240,12 @@ class IdeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isMarkdownPreviewOpen = MutableStateFlow(false)
     val isMarkdownPreviewOpen: StateFlow<Boolean> = _isMarkdownPreviewOpen.asStateFlow()
+
+    private val _milestoneHandoffDraft = MutableStateFlow(MilestoneHandoffDraft())
+    val milestoneHandoffDraft: StateFlow<MilestoneHandoffDraft> = _milestoneHandoffDraft.asStateFlow()
+
+    private val _isHandoffDialogOpen = MutableStateFlow(false)
+    val isHandoffDialogOpen: StateFlow<Boolean> = _isHandoffDialogOpen.asStateFlow()
 
     val flatWorkspaceFiles: StateFlow<List<FileNode>> = _fileTree
         .map { tree ->
@@ -1295,6 +1306,65 @@ class IdeViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 .onFailure { _statusBanner.value = "Could not save note file: ${it.message}" }
         }
+    }
+
+    fun openMilestoneHandoff() {
+        val ws = _activeWorkspace.value
+        if (ws == null) {
+            _statusBanner.value = "Open a project first to create a STATE.md handoff."
+            return
+        }
+        viewModelScope.launch {
+            workspaceManager.readWorkspaceRootFile(ws, MilestoneHandoffHelper.stateFileName)
+                .onSuccess { raw ->
+                    val draft = raw?.takeIf { it.isNotBlank() }?.let { MilestoneHandoffHelper.parseStateMarkdown(it) }
+                        ?: MilestoneHandoffDraft()
+                    _milestoneHandoffDraft.value = draft
+                }
+                .onFailure { err ->
+                    _milestoneHandoffDraft.value = MilestoneHandoffDraft()
+                    _statusBanner.value = "Could not read STATE.md: ${err.message}"
+                }
+            _isHandoffDialogOpen.value = true
+        }
+    }
+
+    fun saveAndCopyMilestoneHandoff(
+        draft: MilestoneHandoffDraft = _milestoneHandoffDraft.value,
+    ) {
+        val ws = _activeWorkspace.value
+        if (ws == null) {
+            _statusBanner.value = "Open a project first to save STATE.md."
+            return
+        }
+        val stateMarkdown = MilestoneHandoffHelper.renderStateMarkdown(draft)
+        val prompt = MilestoneHandoffHelper.buildHandoffPrompt(ws.name, stateMarkdown)
+        viewModelScope.launch {
+            workspaceManager.writeWorkspaceRootFile(
+                workspace = ws,
+                fileName = MilestoneHandoffHelper.stateFileName,
+                content = stateMarkdown,
+            )
+                .onSuccess {
+                    _milestoneHandoffDraft.value = draft
+                    runCatching {
+                        val clipboard = getApplication<Application>()
+                            .getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("MonoCodes Handoff Prompt", prompt))
+                    }
+                    _isHandoffDialogOpen.value = false
+                    refreshFileTree()
+                    refreshGitStatus()
+                    _statusBanner.value = "Saved STATE.md & copied handoff prompt"
+                }
+                .onFailure { err ->
+                    _statusBanner.value = "Could not save STATE.md: ${err.message}"
+                }
+        }
+    }
+
+    fun closeMilestoneHandoff() {
+        _isHandoffDialogOpen.value = false
     }
 
     fun checkOllamaStatus(endpointUrl: String = _ollamaStatus.value.endpointUrl) {
